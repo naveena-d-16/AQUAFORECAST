@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AquaForecast</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            min-height: 100vh; padding: 20px;
+        }
+        h1 { text-align:center; color:white; font-size:32px; margin-bottom:5px; }
+        .subtitle { text-align:center; color:#88ccdd; margin-bottom:25px; }
+        .live-card {
+            background:#112233; border-radius:15px; padding:20px;
+            margin:0 auto 25px auto; max-width:700px; border:1px solid #0e7490;
+        }
+        .live-title { color:#06b6d4; font-size:16px; font-weight:bold; margin-bottom:15px; }
+        .live-grid { display:flex; gap:15px; justify-content:center; flex-wrap:wrap; }
+        .live-item {
+            background:#1a3344; border-radius:10px;
+            padding:15px 25px; text-align:center; min-width:150px;
+        }
+        .live-value { font-size:28px; font-weight:bold; color:#06b6d4; }
+        .live-label { font-size:12px; color:#94a3b8; margin-top:4px; }
+        .live-result {
+            text-align:center; margin-top:15px; font-size:20px;
+            font-weight:bold; padding:10px; border-radius:8px;
+        }
+        .live-SAFE    { background:#052e16; color:#10b981; }
+        .live-UNSAFE  { background:#450a0a; color:#ef4444; }
+        .live-waiting { background:#1e293b; color:#94a3b8; }
+        .container {
+            background:white; border-radius:20px; padding:35px;
+            max-width:550px; margin:0 auto;
+            box-shadow:0 20px 60px rgba(0,0,0,0.3);
+        }
+        .form-title { color:#203a43; font-size:20px; font-weight:bold; margin-bottom:20px; }
+        .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+        .form-group { margin-bottom:5px; }
+        label { display:block; font-weight:bold; color:#333; margin-bottom:4px; font-size:13px; }
+        input {
+            width:100%; padding:9px 12px; border:2px solid #ddd;
+            border-radius:8px; font-size:13px;
+        }
+        input:focus { border-color:#0e7490; outline:none; }
+        button {
+            width:100%; padding:14px;
+            background:linear-gradient(135deg,#203a43,#2c5364);
+            color:white; border:none; border-radius:10px;
+            font-size:17px; font-weight:bold; cursor:pointer; margin-top:15px;
+        }
+        button:hover { opacity:0.9; }
+        .result {
+            text-align:center; margin-top:20px; padding:18px;
+            border-radius:12px; font-size:22px; font-weight:bold;
+        }
+        .SAFE   { background:#d4edda; color:#155724; border:2px solid #28a745; }
+        .UNSAFE { background:#f8d7da; color:#721c24; border:2px solid #dc3545; }
+    </style>
+</head>
+<body>
+    <h1>💧 AquaForecast</h1>
+    <p class="subtitle">ML-Based Water Quality Prediction System</p>
+
+    <div class="live-card">
+        <div class="live-title">📡 Live Sensor Data (ESP32)</div>
+        <div class="live-grid">
+            <div class="live-item">
+                <div class="live-value" id="live-ph">{{ latest.ph }}</div>
+                <div class="live-label">pH Value</div>
+            </div>
+            <div class="live-item">
+                <div class="live-value" id="live-turbidity">{{ latest.turbidity }}</div>
+                <div class="live-label">Turbidity (NTU)</div>
+            </div>
+        </div>
+        <div class="live-result live-{{ latest.status }}" id="live-result">
+            {% if latest.status == 'live' %}
+                {% if latest.prediction == 'SAFE' %}✅ Live Reading: Water is SAFE
+                {% else %}❌ Live Reading: Water is UNSAFE{% endif %}
+            {% else %}⏳ Waiting for ESP32 sensor data...{% endif %}
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="form-title">🔍 Manual Prediction</div>
+        <form action="/predict" method="POST">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>pH Value</label>
+                    <input type="number" name="ph" step="0.01" placeholder="e.g. 7.0" required>
+                </div>
+                <div class="form-group">
+                    <label>Hardness (mg/L)</label>
+                    <input type="number" name="hardness" step="0.01" placeholder="e.g. 150.0" required>
+                </div>
+                <div class="form-group">
+                    <label>Solids (ppm)</label>
+                    <input type="number" name="solids" step="0.01" placeholder="e.g. 15000.0" required>
+                </div>
+                <div class="form-group">
+                    <label>Chloramines (ppm)</label>
+                    <input type="number" name="chloramines" step="0.01" placeholder="e.g. 6.5" required>
+                </div>
+                <div class="form-group">
+                    <label>Sulfate (mg/L)</label>
+                    <input type="number" name="sulfate" step="0.01" placeholder="e.g. 250.0" required>
+                </div>
+                <div class="form-group">
+                    <label>Conductivity (μS/cm)</label>
+                    <input type="number" name="conductivity" step="0.01" placeholder="e.g. 400.0" required>
+                </div>
+                <div class="form-group">
+                    <label>Organic Carbon (ppm)</label>
+                    <input type="number" name="organic_carbon" step="0.01" placeholder="e.g. 8.0" required>
+                </div>
+                <div class="form-group">
+                    <label>Trihalomethanes (μg/L)</label>
+                    <input type="number" name="trihalomethanes" step="0.01" placeholder="e.g. 60.0" required>
+                </div>
+            </div>
+            <div class="form-group" style="margin-top:12px">
+                <label>Turbidity (NTU)</label>
+                <input type="number" name="turbidity" step="0.01" placeholder="e.g. 3.0" required>
+            </div>
+            <button type="submit">🔍 Check Water Quality</button>
+        </form>
+
+        {% if prediction %}
+        <div class="result {{ prediction }}">
+            {% if prediction == "SAFE" %}✅ Water is SAFE to drink!
+            {% elif prediction == "UNSAFE" %}❌ Water is UNSAFE!
+            {% else %}⚠️ Error in prediction{% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <script>
+        function refreshLiveData() {
+            fetch('/live')
+                .then(res => res.json())
+                .then(data => {
+                    document.getElementById('live-ph').innerText = data.ph;
+                    document.getElementById('live-turbidity').innerText = data.turbidity;
+                    const r = document.getElementById('live-result');
+                    if (data.status === 'live') {
+                        if (data.prediction === 'SAFE') {
+                            r.className = 'live-result live-SAFE';
+                            r.innerText = '✅ Live Reading: Water is SAFE';
+                        } else {
+                            r.className = 'live-result live-UNSAFE';
+                            r.innerText = '❌ Live Reading: Water is UNSAFE';
+                        }
+                    }
+                });
+        }
+        setInterval(refreshLiveData, 5000);
+    </script>
+</body>
+</html>
